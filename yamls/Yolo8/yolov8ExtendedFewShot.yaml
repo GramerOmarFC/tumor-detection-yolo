@@ -1,0 +1,67 @@
+# Ultralytics 🚀 AGPL-3.0 License - https://ultralytics.com/license
+
+# YOLOv8 Extended FewShot
+# Fase 2: Se añaden ramas convolucionales analogas al inicio del backbone original
+# y se combina con las salidas del head para deteccion final
+
+# Parameters
+nc: 80 # nc se sobreescribe con el data.yaml de tu base de datos
+scale: l
+scales:
+  n: [0.33, 0.25, 1024]
+  s: [0.33, 0.50, 1024]
+  m: [0.67, 0.75, 768]
+  l: [1.00, 1.00, 512]
+  x: [1.00, 1.25, 512]
+
+# YOLOv8 backbone (identico a yolov8Extended)
+backbone:
+  # [from, repeats, module, args]
+  - [-1, 1, nn.Identity, [None]]        # 0 - Identidad (entrada original)
+  - [-1, 1, Conv, [64, 3, 2]]           # 1-P1/2
+  - [-1, 1, Conv, [128, 3, 2]]          # 2-P2/4
+  - [-1, 3, C2f, [128, True]]           # 3
+  - [-1, 1, Conv, [256, 3, 2]]          # 4-P3/8
+  - [-1, 6, C2f, [256, True]]           # 5
+  - [-1, 1, Conv, [512, 3, 2]]          # 6-P4/16
+  - [-1, 6, C2f, [512, True]]           # 7
+  - [-1, 1, Conv, [1024, 3, 2]]         # 8-P5/32
+  - [-1, 3, C2f, [1024, True]]          # 9
+  - [-1, 1, SPPF, [1024, 5]]            # 10
+
+# YOLOv8 head (igual que Extended, SIN Detect - se comenta)
+head:
+  - [-1, 1, nn.Upsample, [None, 2, "nearest"]]    # 11
+  - [[-1, 7], 1, Concat, [1]]                      # 12 - cat backbone P4
+  - [-1, 3, C2f, [512]]                            # 13
+
+  - [-1, 1, nn.Upsample, [None, 2, "nearest"]]    # 14
+  - [[-1, 5], 1, Concat, [1]]                      # 15 - cat backbone P3
+  - [-1, 3, C2f, [256]]                            # 16 (P3/8-small)  ← referencia few-shot
+
+  - [-1, 1, Conv, [256, 3, 2]]                     # 17
+  - [[-1, 13], 1, Concat, [1]]                     # 18 - cat head P4
+  - [-1, 3, C2f, [512]]                            # 19 (P4/16-medium) ← referencia few-shot
+
+  - [-1, 1, Conv, [512, 3, 2]]                     # 20
+  - [[-1, 10], 1, Concat, [1]]                     # 21 - cat head P5
+  - [-1, 3, C2f, [1024]]                           # 22 (P5/32-large)  ← referencia few-shot
+
+#  - [[16, 19, 22], 1, Detect, [nc]]               # Detect comentado - se reemplaza por few-shot
+
+  # --- Rama Few-Shot: convoluciones analogas a las primeras capas del backbone ---
+  # Toma la imagen original (capa 0 = Identity) y la procesa en paralelo
+  - [0, 1, Conv, [64, 3, 2]]                       # 23 - P1/2 (analogo capa 1)
+  - [-1, 1, Conv, [128, 3, 2]]                     # 24 - P2/4 (analogo capa 2)
+  - [-1, 1, Conv, [256, 3, 2]]                     # 25 - P3/8 (analogo capa 4)
+  - [[-1, 16], 1, Concat, [1]]                     # 26 - combina con P3 del head (capa 16)
+  - [-1, 1, Conv, [512, 3, 2]]                     # 27 ← salida escala P3 few-shot
+  - [[-1, 19], 1, Concat, [1]]                     # 28 - combina con P4 del head (capa 19)
+  - [-1, 1, Conv, [1024, 3, 2]]                    # 29 ← salida escala P4 few-shot
+  - [[-1, 22], 1, Concat, [1]]                     # 30 - combina con P5 del head (capa 22)
+  - [-1, 1, Conv, [1024, 3, 1]]                    # 31 ← salida escala P5 few-shot
+
+  - [[27, 29, 31], 1, Detect, [nc]]                # Detect combinado Few-Shot (P3, P4, P5)
+
+  # Fase 2 - Entrenar en tu base de datos:
+  # yolo detect train data=baseDeDatos.yaml model=yolov8ExtendedFewShot.yaml pretrained=best.pt epochs=100 imgsz=640 freeze=23

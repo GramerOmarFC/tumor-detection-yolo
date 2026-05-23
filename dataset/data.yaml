@@ -1,0 +1,15 @@
+names:
+- '0'
+- '1'
+- negative
+- positive
+nc: 4
+roboflow:
+  license: CC BY 4.0
+  project: brain-tumor-hitzz
+  url: https://universe.roboflow.com/vision-por-computadoras/brain-tumor-hitzz/dataset/2
+  version: 2
+  workspace: vision-por-computadoras
+test: ../test/images
+train: ../train/images
+val: ../valid/images

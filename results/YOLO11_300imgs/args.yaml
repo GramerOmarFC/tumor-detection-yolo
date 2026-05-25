@@ -1,7 +1,7 @@
 task: detect
 mode: train
-model: C:\Users\grame\AppData\Local\Temp\tmp4iqmpc7y.yaml
-data: C:\Users\grame\Desktop\Vision Computadora - Proyecto final\dataset\data.yaml
+model: C:\Users\grame\AppData\Local\Temp\tmpsgsvm1r8.yaml
+data: C:\Users\grame\Desktop\Vision Computadora - Proyecto final\dataset\subsets\data_300.yaml
 epochs: 100
 time: null
 patience: 100
@@ -28,7 +28,7 @@ resume: false
 amp: true
 fraction: 0.821917808219178
 profile: false
-freeze: 23
+freeze: 16
 multi_scale: 0.0
 compile: false
 overlap_mask: true

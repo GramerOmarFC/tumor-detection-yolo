@@ -4,79 +4,61 @@
 
 ---
 
-## 📌 Descripción
+## 📌 ¿De qué trata el proyecto?
 
-Este proyecto implementa un pipeline completo de **detección de tumores cerebrales** usando modelos YOLO con **Few-Shot Learning** y transferencia de pesos pre-entrenados en COCO. El objetivo es evaluar si es posible obtener un detector médico robusto con tan solo 100–300 imágenes etiquetadas, aprovechando el conocimiento previo de modelos entrenados en grandes datasets.
+Este proyecto implementa un pipeline completo de **detección de tumores cerebrales**
+usando modelos YOLO con **Few-Shot Learning**. La pregunta central es:
 
-El entrenamiento se realizó **localmente con GPU** en escala `large`, superando las limitaciones de Google Colab donde previamente solo era viable la escala `nano`.
+> ¿Es posible entrenar un detector médico robusto con tan solo 100–300 imágenes etiquetadas?
 
----
+Para responderla, aprovechamos el conocimiento previo de modelos entrenados en COCO
+y lo transferimos a una tarea de dominio especializado, comparando tres arquitecturas
+YOLO distintas y tres tamaños de dataset de forma controlada y reproducible.
 
-## 🏗️ Arquitectura del Pipeline
-
-```
-Dataset (Roboflow)
-        │
-        ▼
-Transferencia de Pesos COCO          ← Fase 1
-  ├── YOLOv8l  →  models/YOLOv8/pesos_coco/
-  ├── YOLO11l  →  models/YOLO11/pesos_coco/
-  └── YOLO26l  →  models/YOLO26/pesos_coco/
-        │
-        ▼
-Entrenamiento Few-Shot               ← Fase 2
-  ├── 100 imágenes (freeze backbone)
-  ├── 200 imágenes (freeze backbone)
-  └── 300 imágenes (freeze backbone)
-        │
-        ▼
-Evaluación & Inferencia
-  └── Modelo ganador: YOLO11 Large · 300 imgs
-```
+El entrenamiento se realizó **localmente con GPU** en escala `large`, superando las
+limitaciones de Google Colab donde previamente solo era viable la escala `nano`.
 
 ---
 
-## 📊 Resultados
+## 🧪 Metodología
 
-### Métricas Finales (última época)
+### Fase 1 — Transferencia de Pesos COCO
 
-| Modelo | Precisión | Recall | mAP50 | mAP50-95 |
-|--------|-----------|--------|-------|----------|
-| YOLOv8 · 100 imgs | 0.770 | 0.596 | 0.679 | 0.432 |
-| YOLOv8 · 200 imgs | 0.898 | 0.734 | 0.840 | 0.569 |
-| YOLOv8 · 300 imgs | **0.917** | 0.704 | **0.858** | **0.588** |
-| YOLO11 · 100 imgs | 0.717 | 0.638 | 0.714 | 0.433 |
-| YOLO11 · 200 imgs | 0.716 | 0.692 | 0.796 | 0.505 |
-| YOLO11 · 300 imgs | 0.726 | **0.762** | 0.809 | 0.541 |
-| YOLO26 · 100 imgs | 0.716 | 0.563 | 0.591 | 0.297 |
-| YOLO26 · 200 imgs | 0.745 | 0.713 | 0.795 | 0.475 |
-| YOLO26 · 300 imgs | 0.653 | 0.777 | 0.766 | 0.508 |
+Las arquitecturas YOLOv8, YOLO11 y YOLO26 fueron extendidas con una capa **Identity**
+al inicio de la red. Esto permite reutilizar los pesos pre-entrenados en COCO
+desplazando los índices de cada capa en +1, preservando el conocimiento general
+adquirido en millones de imágenes antes de ver una sola imagen médica.
 
-### Comparación Nano vs Large (300 imágenes · mAP50)
+### Fase 2 — Entrenamiento Few-Shot
 
-| Modelo | Nano | Large | Mejora |
-|--------|------|-------|--------|
-| YOLOv8 | 0.595 | 0.858 | +26.3% |
-| YOLO11 | 0.628 | 0.809 | +28.8% |
-| YOLO26 | 0.438 | 0.766 | +74.9% |
+Partiendo de los pesos transferidos, se entrena cada modelo con el dataset de tumores
+cerebrales **congelando el backbone** (`freeze`), de modo que solo se actualizan las
+capas finales de detección (head). Esto permite aprender la tarea específica con
+pocas imágenes sin perder el conocimiento general.
 
----
+### Subconjuntos Anidados Determinísticos
 
-## 🥇 Modelo Ganador
+Para garantizar que los experimentos sean **reproducibles y comparables**, los
+subsets de entrenamiento se construyen con subconjuntos anidados fijos:
 
-**YOLO11 Large · 300 imágenes**
+- Las imágenes se ordenan **alfabéticamente** → mismo orden en cualquier sesión o máquina
+- Se separan en *con tumor* (label no vacío) y *sin tumor* (label vacío)
+- Cada subset respeta la **proporción real** del dataset entre ambas clases
+- Los subsets son anidados: **100 ⊂ 200 ⊂ 300**
 
-Aunque YOLOv8 obtiene el mayor mAP50 (0.858), YOLO11 fue seleccionado como modelo ganador por tener el **mejor recall (0.762)** del grupo. En detección de tumores, un falso negativo —tumor no detectado— tiene consecuencias clínicas graves, por lo que el recall es la métrica prioritaria.
+Esto permite atribuir diferencias de rendimiento a la cantidad de datos, no a la
+aleatoriedad de la selección, a diferencia del parámetro `fraction` de Ultralytics.
 
-### Matriz de Confusión
+### Arquitecturas evaluadas
 
-| | Predicho: positive | Predicho: background |
-|---|---|---|
-| **Real: positive** | 88 ✅ | 6 ❌ |
-| **Real: background** | 87 ⚠️ | 0 |
+| Arquitectura | Descripción |
+|---|---|
+| **YOLOv8** | Modelo base de referencia, ampliamente usado en detección de objetos |
+| **YOLO11** | Versión más reciente de Ultralytics con mejoras en el backbone |
+| **YOLO26** | Arquitectura más profunda, mayor capacidad de representación |
 
-- **Recall en positivos: 0.94** — detecta 9 de cada 10 tumores reales.
-- **Falsos positivos: 87** — el modelo es muy sensible; tiende a detectar tumores donde no los hay. Subir el umbral de confianza reduce este comportamiento.
+Cada una fue extendida con una capa Identity y entrenada en tres escalas de dataset
+(100, 200 y 300 imágenes) para analizar el efecto de la cantidad de datos.
 
 ---
 
@@ -84,14 +66,27 @@ Aunque YOLOv8 obtiene el mayor mAP50 (0.858), YOLO11 fue seleccionado como model
 
 ```
 .
-├── dataset/                  # Imágenes y etiquetas (Roboflow)
+├── dataset/
+│   ├── train/
+│   │   ├── images/
+│   │   └── labels/
+│   ├── valid/
+│   │   ├── images/
+│   │   └── labels/
+│   └── subsets/              # .txt y data.yaml por subset anidado
+│       ├── train_100.txt
+│       ├── data_100.yaml
+│       ├── train_200.txt
+│       ├── data_200.yaml
+│       ├── train_300.txt
+│       └── data_300.yaml
 ├── models/
 │   ├── YOLOv8/
 │   │   ├── yolov8.yaml
 │   │   ├── yolov8Extended.yaml
 │   │   ├── yolov8ExtendedFewShot.yaml
-│   │   ├── yolov8l.pt
-│   │   └── pesos_coco/weights/best.pt
+│   │   ├── yolov8l.pt                    # peso oficial (ignorado por git)
+│   │   └── pesos_coco/weights/best.pt    # peso transferido (ignorado por git)
 │   ├── YOLO11/
 │   │   └── ...
 │   └── YOLO26/
@@ -102,6 +97,9 @@ Aunque YOLOv8 obtiene el mayor mAP50 (0.858), YOLO11 fue seleccionado como model
 └── README.md
 ```
 
+> Los archivos `.pt` y las carpetas `dataset/`, `resultados/` y `runs/` están
+> excluidos del repositorio por su tamaño. Ver `.gitignore`.
+
 ---
 
 ## ⚙️ Requisitos
@@ -111,21 +109,49 @@ pip install ultralytics pillow matplotlib pyyaml
 ```
 
 - Python 3.10+
-- CUDA compatible (entrenado con GPU local)
+- GPU con CUDA compatible
 - Dataset descargado desde Roboflow en formato YOLOv8
 
 ---
 
-## 🚀 Uso
+## 🚀 Cómo correrlo
 
-1. Clona el repositorio y activa tu entorno virtual.
-2. Descarga el dataset desde Roboflow y colócalo en `dataset/`.
-3. Ejecuta el notebook celda por celda:
-   - **Celda 6** — Transferencia de pesos COCO → `models/<version>/pesos_coco/`
-   - **Celda 7** — Entrenamiento Few-Shot con 100 / 200 / 300 imágenes
-   - **Celda 8+** — Evaluación, matriz de confusión e inferencia
+**1. Clonar el repositorio y crear el entorno virtual**
+```bash
+git clone https://github.com/<usuario>/<repo>.git
+cd <repo>
+python -m venv venv
+venv\Scripts\activate      # Windows
+pip install ultralytics pillow matplotlib pyyaml
+```
 
-Cambia la variable `SCALE` en la celda 6 para experimentar con otras escalas (`n`, `s`, `m`, `l`, `x`).
+**2. Descargar el dataset**
+
+Descarga el dataset desde Roboflow en formato YOLOv8 y colócalo en `dataset/`
+respetando la estructura `train/images`, `train/labels`, `valid/images`, `valid/labels`.
+
+**3. Ejecutar el notebook**
+
+Abre `Detección de tumores.ipynb` y ejecuta las celdas en orden:
+
+| Celda | Descripción |
+|---|---|
+| 1–3 | Instalación de dependencias y configuración de rutas |
+| 4 | Verificación de GPU |
+| 5 | Descarga del dataset desde Roboflow |
+| 6 | Verificación de YAMLs |
+| 7 | **Fase 1** — Transferencia de pesos COCO |
+| 8 | Construcción de subconjuntos anidados |
+| 9 | **Fase 2** — Entrenamiento Few-Shot |
+| 10+ | Análisis de métricas, matriz de confusión e inferencia |
+
+**4. Ajustar la escala del modelo** *(opcional)*
+
+Cambia la variable `SCALE` en la celda 7 para experimentar con otras escalas:
+
+```python
+SCALE = 'l'   # n · s · m · l · x
+```
 
 ---
 

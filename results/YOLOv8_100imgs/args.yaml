@@ -1,7 +1,7 @@
 task: detect
 mode: train
-model: C:\Users\grame\AppData\Local\Temp\tmp8ch97nux.yaml
-data: C:\Users\grame\Desktop\Vision Computadora - Proyecto final\dataset\data.yaml
+model: C:\Users\grame\AppData\Local\Temp\tmp3rwjksnd.yaml
+data: C:\Users\grame\Desktop\Vision Computadora - Proyecto final\dataset\subsets\data_100.yaml
 epochs: 100
 time: null
 patience: 100
@@ -13,7 +13,7 @@ cache: false
 device: null
 workers: 8
 project: C:\Users\grame\Desktop\Vision Computadora - Proyecto final\results
-name: YOLOv8_100imgs-2
+name: YOLOv8_100imgs
 exist_ok: false
 pretrained: C:\Users\grame\Desktop\Vision Computadora - Proyecto final\models\YOLOv8\pesos_coco\weights\best.pt
 optimizer: auto
@@ -28,7 +28,7 @@ resume: false
 amp: true
 fraction: 0.273972602739726
 profile: false
-freeze: 23
+freeze: 16
 multi_scale: 0.0
 compile: false
 overlap_mask: true
@@ -107,4 +107,4 @@ auto_augment: randaugment
 erasing: 0.4
 cfg: null
 tracker: botsort.yaml
-save_dir: C:\Users\grame\Desktop\Vision Computadora - Proyecto final\results\YOLOv8_100imgs-2
+save_dir: C:\Users\grame\Desktop\Vision Computadora - Proyecto final\results\YOLOv8_100imgs

@@ -36,8 +36,20 @@ Thumbs.db
 # =========================================
 runs/
 resultados/
+dataset/
 
 # Cache y basura
-runs/detect/train*/weights/last.pt
 runs/**/events.out.tfevents*
 runs/**/cache*
+
+# =========================================
+# Pesos del modelo — archivos grandes
+# =========================================
+# Pesos oficiales descargados de Ultralytics (van dentro de models/<version>/)
+models/**/*.pt
+
+# Pesos transferidos desde COCO
+models/**/pesos_coco/
+
+# Pesos sueltos en la raíz (legacy)
+*.pt

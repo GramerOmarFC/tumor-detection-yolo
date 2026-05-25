@@ -1,14 +1,11 @@
 names:
-- '0'
-- '1'
-- negative
 - positive
-nc: 4
+nc: 1
 roboflow:
   license: CC BY 4.0
-  project: brain-tumor-hitzz
-  url: https://universe.roboflow.com/vision-por-computadoras/brain-tumor-hitzz/dataset/2
-  version: 2
+  project: brain-tumor-final-erqra
+  url: https://universe.roboflow.com/vision-por-computadoras/brain-tumor-final-erqra/dataset/4
+  version: 4
   workspace: vision-por-computadoras
 test: ../test/images
 train: ../train/images
